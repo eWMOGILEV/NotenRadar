@@ -41,6 +41,32 @@ for (const [, mode, encoded] of source.matchAll(/"(desktop|mobile)":"([A-Za-z0-9
     assert.equal(run(`meets(new Rational(9,2),'9/2',true)`), true);
   });
 
+  test(`${mode}: averages and projections work with only one grade group`, () => {
+    const run = model();
+    assert.equal(run(`total([])`), null);
+    assert.equal(run(`total([{kind:KL,value:2,weight:'1'},{kind:KL,value:4,weight:'2'}]).toString()`), '10/3');
+    assert.equal(run(`total([{kind:SA,value:3,weight:'1'}]).toString()`), '3');
+    assert.equal(run(`projection([{kind:KL,value:3,weight:'1'}],SA,6,1).toString()`), '5');
+    assert.equal(run(`(() => {
+      for(const weights of [{sa:'2',kl:'1'},{sa:'1',kl:'3'}]) {
+        state.weighting=weights;
+        for(const existing of [SA,KL])for(const value of [2,5])
+        for(const kind of [SA,KL])for(const grade of [1,3,6])
+        for(const inclusive of [true,false]) {
+          const grades=[{kind:existing,value,weight:'3/2'}];
+          const b=bounds(grades,kind,grade,'1','9/2',inclusive);
+          const now=meets(total(grades),'9/2',inclusive);
+          for(let n=0;n<=30;n++) {
+            const actual=meets(projection(grades,kind,grade,n),'9/2',inclusive);
+            const predicted=now ? b.maximum===null||BigInt(n)<=b.maximum : b.minimum!==null&&BigInt(n)>=b.minimum;
+            if(actual!==predicted)throw Error(JSON.stringify({weights,existing,value,kind,grade,inclusive,n}));
+          }
+        }
+      }
+      return true;
+    })()`), true);
+  });
+
   test(`${mode}: risk bounds match direct projections for different weightings`, () => {
     const run = model();
     // Compare the analytic result with each exact projected score; no float oracle.
